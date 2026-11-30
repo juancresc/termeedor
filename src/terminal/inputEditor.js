@@ -50,6 +50,7 @@ export function initInput(provided) {
     focusInput();
     startDrag(event, 0);
   });
+  $("output").addEventListener("mousedown", (event) => startDrag(event, OUTPUT));
   document.addEventListener("mousemove", onDragMove);
   document.addEventListener("mouseup", endDrag);
   document.addEventListener("selectionchange", onSelectionChange);
@@ -459,54 +460,94 @@ function revealCaret() {
   lineNumbers.scrollTop = editor.scrollTop;
 }
 
-// ---------- selecting from the input into the output ----------
-// A textarea keeps a drag's selection to itself. So a drag that starts in the input and goes up
-// past its top is taken over: the output is selected from the pointer to its end, and the input,
-// prompt included, from its start to where the drag began. Copying gives both as one text.
-let drag = null; // { anchor, out }: anchor is where in the draft it began, null until known
-let carried = null; // { selected, text }: the output's part as it was set, and the input's part
+// ---------- selecting across the output and the input ----------
+// A textarea keeps a drag's selection to itself, and the page's selection can't go into one. So a
+// drag that crosses from one to the other is taken over: the output is selected from its end of
+// the drag to its last line, and the input, prompt included, from its start to its end of the
+// drag. Copying gives both as one text.
+const OUTPUT = Symbol("output");
+let drag = null; // { anchor, out }: anchor is where in the draft it began, null until known, or OUTPUT. out: the place in the output it has reached
+let carried = null; // { selected, text }: the output's part, known once the drag ends, and the input's part
 
 function startDrag(event, anchor) {
   clearCarried();
-  drag = event.button === 0 && !event.shiftKey && event.detail <= 1 && !runningNow() ? { anchor, out: false } : null;
+  drag = event.button === 0 && !event.shiftKey && event.detail <= 1 && !runningNow() ? { anchor, out: null } : null;
 }
 
 function onDragMove(event) {
   if (!drag) return;
   if (!(event.buttons & 1)) return endDrag();
+  const above = event.clientY < row.getBoundingClientRect().top;
+  if (drag.anchor === OUTPUT) return above ? clearCarried() : carryDown(event); // above, the page's own selection goes on
   // The press left the caret where the drag began, and the first move hasn't moved the selection yet.
   if (drag.anchor === null) drag.anchor = editor.selectionStart;
-  const above = event.clientY < row.getBoundingClientRect().top;
   if (!above) {
     if (drag.out) { // back in the input, where the textarea's own selection goes on
-      drag.out = false;
+      drag.out = null;
       clearCarried();
       getSelection().removeAllRanges();
       focusInput({ preventScroll: true });
     }
     return;
   }
-  const point = document.caretRangeFromPoint?.(event.clientX, event.clientY);
-  if (!point || !$("output").contains(point.startContainer)) return;
-  if (!drag.out) {
-    drag.out = true;
-    editor.blur(); // a copy reads the focused text box first
-  }
+  const point = outputPointAt(event.clientX, event.clientY);
+  if (!point) return;
+  if (!drag.out) editor.blur(); // a copy reads the focused text box first
+  drag.out = point;
+  selectUp();
+  carry(drag.anchor);
+}
+
+/** Selects the output from its end back to where the drag has reached. */
+function selectUp() {
   const output = $("output");
-  getSelection().setBaseAndExtent(output, output.childNodes.length, point.startContainer, point.startOffset);
-  carried = { selected: getSelection().toString(), text: $("promptMark").textContent + editor.value.slice(0, drag.anchor) };
-  markCarried(drag.anchor);
+  const selection = getSelection();
+  const { node, offset } = drag.out;
+  if (selection.anchorNode === output && selection.focusNode === node && selection.focusOffset === offset) return;
+  selection.setBaseAndExtent(output, output.childNodes.length, node, offset);
+}
+
+/** A drag from the output that reached the input. The page's own selection already goes to the output's end. */
+function carryDown(event) {
+  if ($("output").contains(getSelection().anchorNode)) carry(draftOffsetAt(event.clientX, event.clientY));
+}
+
+function carry(offset) {
+  carried = { selected: null, text: $("promptMark").textContent + editor.value.slice(0, offset) };
+  markCarried(offset);
+}
+
+/** The place in the output nearest a point: one beside what shows of it counts as at that edge, and one above it as the start. */
+function outputPointAt(x, y) {
+  const output = $("output");
+  const box = $("termScroll").getBoundingClientRect();
+  if (y < box.top) return { node: output, offset: 0 };
+  const point = document.caretRangeFromPoint?.(Math.min(Math.max(x, box.left), box.right - 1), y);
+  return point && output.contains(point.startContainer) ? { node: point.startContainer, offset: point.startOffset } : null;
+}
+
+/** The place in the draft nearest a point: one beside the text counts as at that edge, and one below it as the end. */
+function draftOffsetAt(x, y) {
+  const box = editor.getBoundingClientRect();
+  if (y >= box.bottom) return editor.value.length;
+  const place = document.caretPositionFromPoint?.(Math.min(Math.max(x, box.left), box.right - 1), Math.max(y, box.top));
+  return place?.offsetNode === editor ? place.offset : 0;
 }
 
 function endDrag() {
   // The text box's own drag selection would be replaced by what is typed next.
-  if (drag?.out) editor.setSelectionRange(editor.value.length, editor.value.length);
+  if (drag?.out) {
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+    selectUp(); // the last move's own selection may not have been seen yet
+  }
+  if (carried) carried.selected = getSelection().toString();
   drag = null;
 }
 
-/** Any other selection, a click or typing ends it. */
+/** After the drag, any other selection, a click or typing ends it. */
 function onSelectionChange() {
-  if (carried && !drag && getSelection().toString() !== carried.selected) clearCarried();
+  if (drag?.out) selectUp(); // the page's own drag goes on under the pointer, and past the output
+  else if (carried && !drag && getSelection().toString() !== carried.selected) clearCarried();
 }
 
 function onCopy(event) {

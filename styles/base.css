@@ -199,7 +199,7 @@ button.chipCount:hover { background: color-mix(in srgb, currentColor 30%, transp
 .ansiUnderline { text-decoration: underline; }
 
 /* the input: grows with its lines, wrapped ones included, set in JS as rows */
-.inputRow { position: relative; display: flex; padding: 0 16px 0 1.25em; font: var(--font-size)/1.55 var(--mono); cursor: text; }
+.inputRow { position: relative; isolation: isolate; display: flex; padding: 0 16px 0 1.25em; font: var(--font-size)/1.55 var(--mono); cursor: text; }
 /* While a command runs the row is out of sight but its text box keeps focus, so keys still arrive. */
 .inputRow.running { height: 0; padding: 0; border: 0; overflow: hidden; opacity: 0; }
 /* in the left margin, taking no room, so the prompt stays put when the numbers appear. Sizes make up for the smaller text: 1.25em of the row, 1.55 lines. */
@@ -209,8 +209,8 @@ button.chipCount:hover { background: color-mix(in srgb, currentColor 30%, transp
 /* A copy of the input's text that is never seen: JS reads from it where the lines wrap and where the caret is. It must wrap as .editor does. */
 .inputMirror { position: absolute; top: 0; left: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .editor::selection { background: var(--sel); }
-/* The input's part of a selection that goes on up into the output: the text box can't show it while the output's selection is the page's. */
-.inputCarried { position: absolute; overflow: hidden; color: transparent; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; pointer-events: none; user-select: none; }
+/* The input's part of a selection that goes on into the output: the text box can't show it while the output's selection is the page's. It lies under the text box, whose text shows over it. */
+.inputCarried { position: absolute; z-index: -1; overflow: hidden; color: transparent; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; pointer-events: none; user-select: none; }
 .inputCarried mark { background: var(--sel); color: transparent; }
 .inputRow.carried .promptMark { background: var(--sel); }
 /* One line has no number, so it lines up with the command it becomes. */

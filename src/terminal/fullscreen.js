@@ -49,6 +49,9 @@ export function openFullscreen(tabId, { onData, onResize, modes = "" }) {
       theme: themeFromPage(),
       scrollback: 0,
       allowProposedApi: false,
+      // xterm's own handler asks first, then opens an empty window to point at the link. The app
+      // lets no window open, so nothing followed; given the address, it opens it in the browser.
+      linkHandler: { activate: (_event, uri) => window.open(uri) },
     });
     entry.fit = new FitAddon();
     entry.term.loadAddon(entry.fit);

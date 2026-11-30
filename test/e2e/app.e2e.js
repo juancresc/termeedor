@@ -143,11 +143,83 @@ describe("selecting from the input into the output", () => {
     assert.equal(copied, "one\n~ ❯ echo");
   });
 
+  test("a drag past the top of the output selects all of it, and nothing else", async () => {
+    await newTab();
+    await app.run("echo one");
+    await app.type("echo two");
+    const input = await rect("#editor");
+    const output = await rect("#output");
+    await app.drag({ x: input.left + 200, y: (input.top + input.bottom) / 2 }, { x: output.left - 60, y: output.top - 30 });
+    assert.match(await app.evaluate(() => getSelection().toString()), /^Termeedor — .*\n~ ❯ echo one\none$/);
+    assert.equal(await app.evaluate(() => document.querySelector("#inputCarried mark")?.textContent), "echo two");
+  });
+
+  test("the input's text shows over its part of the selection", async () => {
+    await dragUp();
+    assert.equal(await app.evaluate(() => {
+      const [mark, editor] = ["#inputCarried", "#editor"].map((sel) => document.querySelector(sel));
+      const box = editor.getBoundingClientRect();
+      mark.style.pointerEvents = "auto"; // so it can be found at a point at all
+      return document.elementFromPoint(box.left + 3, box.top + 3).id;
+    }), "editor");
+  });
+
   test("typing afterwards edits the input as it was, and the mark goes", async () => {
     await dragUp();
     await app.type("!");
     assert.equal(await editorValue(), "echo two!");
     assert.equal(await app.evaluate(() => document.querySelector("#inputRow").classList.contains("carried")), false);
+  });
+});
+
+describe("selecting from the output into the input", () => {
+  const copied = () => app.evaluate(() => {
+    let text = null;
+    const grab = (e) => { text = e.clipboardData.getData("text/plain"); };
+    document.addEventListener("copy", grab);
+    document.execCommand("copy");
+    document.removeEventListener("copy", grab);
+    return text;
+  });
+  const marked = () => app.evaluate(() => document.querySelector("#inputCarried mark")?.textContent);
+
+  async function start() {
+    await newTab();
+    await app.run("echo one");
+    await app.type("echo two");
+    const line = await rect("#output .block:last-child .blockOutput");
+    return { from: { x: line.left + 1, y: (line.top + line.bottom) / 2 }, input: await rect("#editor") };
+  }
+
+  test("a drag that ends in the input takes it up to the pointer", async () => {
+    const { from, input } = await start();
+    const width = await app.evaluate(() => {
+      const probe = Object.assign(document.createElement("span"), { textContent: "echo" });
+      document.querySelector("#inputMirror").replaceChildren(probe);
+      return probe.getBoundingClientRect().width;
+    });
+    await app.drag(from, { x: input.left + width, y: (input.top + input.bottom) / 2 });
+    assert.equal(await marked(), "echo");
+    assert.equal(await copied(), "one\n~ ❯ echo");
+  });
+
+  test("a drag that ends below the input takes all of it", async () => {
+    const { from, input } = await start();
+    await app.drag(from, { x: input.left + 5, y: input.bottom + 60 });
+    assert.equal(await marked(), "echo two");
+    assert.equal(await copied(), "one\n~ ❯ echo two");
+  });
+
+  test("back up in the output, the input is let go", async () => {
+    const { from, input } = await start();
+    await app.mouse("mouseMoved", from.x, from.y);
+    await app.mouse("mousePressed", from.x, from.y);
+    await app.mouse("mouseMoved", input.left + 30, input.bottom - 3);
+    assert.ok(await marked());
+    await app.mouse("mouseMoved", from.x + 16, from.y);
+    await app.mouse("mouseReleased", from.x + 16, from.y);
+    assert.equal(await app.evaluate(() => document.querySelector("#inputRow").classList.contains("carried")), false);
+    assert.equal(await app.evaluate(() => getSelection().toString()), "on");
   });
 });
 
