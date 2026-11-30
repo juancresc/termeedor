@@ -9,7 +9,7 @@ import { after, describe, test } from "node:test";
 
 const require = createRequire(import.meta.url);
 const { commandBytes, createShellSessions } = require("../electron/shellSessions.cjs");
-const { removeIntegrationFiles } = require("../electron/shellIntegration.cjs");
+const { removeIntegrationFiles, shellLaunch } = require("../electron/shellIntegration.cjs");
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "termeedor-home-")));
 after(() => {
@@ -64,6 +64,22 @@ for (const candidate of ["/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/usr/
 }
 
 if (fs.existsSync("/bin/zsh")) {
+  test("a new tab's shell still starts after the system cleared the hook files", { timeout: 20000 }, async () => {
+    // macOS deletes temp files nobody has read for three days, under an app that is still open.
+    const { sessions, run } = harness("/bin/zsh", "greet() { print hello-from-rc }\n");
+    try {
+      await run("true");
+      const { stdout } = require("node:child_process").spawnSync("/bin/zsh", ["-c", "print -r -- $TERMEEDOR_ZDOTDIR"], { env: shellLaunch("/bin/zsh", { HOME: home }).env, encoding: "utf8" });
+      const dir = stdout.trim();
+      for (const name of fs.readdirSync(dir)) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+      assert.match((await run("greet", "t2")).text, /hello-from-rc/);
+      fs.rmSync(dir, { recursive: true, force: true });
+      assert.match((await run("greet", "t3")).text, /hello-from-rc/);
+    } finally {
+      sessions.killAll();
+    }
+  });
+
   test("zsh keeps its history in the user's folder, not the app's temporary one", { timeout: 15000 }, async () => {
     // What macOS's /etc/zshrc does, here in the user's own file so it holds on any system.
     const { sessions, run } = harness("/bin/zsh", '[[ -z $HISTFILE ]] && HISTFILE=${ZDOTDIR:-$HOME}/.zsh_history\n');

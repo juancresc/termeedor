@@ -104,18 +104,35 @@ PS0=$'\\e]133;C;'"$_tm_token"$'\\a'
 
 let integrationDir = null;
 
-/** Hook files go in a private temp folder, written once per app run. */
+/** Writes the files that are missing from a folder, making the folder if it is gone too. */
+function writeMissing(dir, files) {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const [name, content] of Object.entries(files)) {
+    // Never over one that is there: a shell may be reading it.
+    try {
+      fs.writeFileSync(path.join(dir, name), typeof content === "function" ? content() : content, { mode: 0o600, flag: "wx" });
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+  }
+}
+
+/**
+ * Hook files go in a private temp folder, one per app run. The system clears temp files that
+ * nobody has read for days, even under an app that is still open, and a shell started without
+ * them never says it is ready. So every start puts back the ones that are gone.
+ */
 function ensureIntegrationFiles() {
-  if (integrationDir) return integrationDir;
-  integrationDir = fs.mkdtempSync(path.join(os.tmpdir(), "termeedor-shell-"));
-  const write = (name, content) => fs.writeFileSync(path.join(integrationDir, name), content, { mode: 0o600 });
+  integrationDir ??= fs.mkdtempSync(path.join(os.tmpdir(), "termeedor-shell-"));
   // The hooks go last: a login shell's last file is .zlogin, any other's is .zshrc.
-  write(".zshenv", zshStartupFile(".zshenv", "", ZSH_REPLACED));
-  write(".zprofile", zshStartupFile(".zprofile"));
-  write(".zshrc", zshStartupFile(".zshrc", '[[ -o login ]] || . "$TERMEEDOR_ZDOTDIR/hooks.zsh"\n'));
-  write(".zlogin", zshStartupFile(".zlogin", '. "$TERMEEDOR_ZDOTDIR/hooks.zsh"\n'));
-  write("hooks.zsh", ZSH_HOOKS);
-  write("bashrc", BASH_RC);
+  writeMissing(integrationDir, {
+    ".zshenv": zshStartupFile(".zshenv", "", ZSH_REPLACED),
+    ".zprofile": zshStartupFile(".zprofile"),
+    ".zshrc": zshStartupFile(".zshrc", '[[ -o login ]] || . "$TERMEEDOR_ZDOTDIR/hooks.zsh"\n'),
+    ".zlogin": zshStartupFile(".zlogin", '. "$TERMEEDOR_ZDOTDIR/hooks.zsh"\n'),
+    "hooks.zsh": ZSH_HOOKS,
+    bashrc: BASH_RC,
+  });
   return integrationDir;
 }
 
@@ -144,14 +161,13 @@ function chooseShell(preferred = process.env.SHELL) {
 /** The hidden completion shell's startup files, in their own folder: it gets none of the command hooks. */
 function ensureCompletionFiles() {
   const dir = path.join(ensureIntegrationFiles(), "completion");
-  if (fs.existsSync(dir)) return dir;
-  fs.mkdirSync(dir, { mode: 0o700 });
-  const write = (name, content) => fs.writeFileSync(path.join(dir, name), content, { mode: 0o600 });
-  write(".zshenv", zshStartupFile(".zshenv"));
-  write(".zprofile", zshStartupFile(".zprofile"));
-  write(".zshrc", zshStartupFile(".zshrc"));
-  write(".zlogin", zshStartupFile(".zlogin", '. "$TERMEEDOR_ZDOTDIR/hooks.zsh"\n'));
-  write("hooks.zsh", fs.readFileSync(path.join(__dirname, "zshCompletion.zsh"), "utf8"));
+  writeMissing(dir, {
+    ".zshenv": zshStartupFile(".zshenv"),
+    ".zprofile": zshStartupFile(".zprofile"),
+    ".zshrc": zshStartupFile(".zshrc"),
+    ".zlogin": zshStartupFile(".zlogin", '. "$TERMEEDOR_ZDOTDIR/hooks.zsh"\n'),
+    "hooks.zsh": () => fs.readFileSync(path.join(__dirname, "zshCompletion.zsh"), "utf8"),
+  });
   return dir;
 }
 
