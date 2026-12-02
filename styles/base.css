@@ -324,6 +324,17 @@ dialog::backdrop { background: var(--backdrop); }
 
 /* ---------- Full-screen programs (vim, top): a real terminal over the terminal area ---------- */
 #fullTerms { display: contents; }
+
+/* find in output: floats over the top right of the output; matches are highlights, so the text isn't touched */
+.findBar { position: absolute; top: 8px; right: 16px; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / .25); font-size: 12px; }
+.findBar[hidden] { display: none; }
+.findInput { width: 200px; padding: 3px 6px; font: inherit; color: var(--text); background: var(--term); border: 1px solid var(--line); border-radius: 5px; outline: none; }
+.findInput:focus { border-color: var(--accent); }
+.findCount { min-width: 64px; padding: 0 6px; color: var(--dim); text-align: center; white-space: nowrap; }
+.findBtn { width: 24px; height: 22px; padding: 0; border-radius: 4px; color: var(--dim); }
+.findBtn:hover { background: var(--line); color: var(--text); }
+::highlight(findMatch) { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+::highlight(findCurrent) { background: var(--accent); color: var(--on-color); }
 .fullTerm { position: absolute; inset: 0; z-index: 3; padding: 6px 0 0 8px; background: var(--term); }
 .fullTerm[hidden] { display: none; }
 

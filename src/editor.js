@@ -7,11 +7,12 @@ import { $ } from "./util.js";
 import { state, activeTab, getGroup, saveSoon, saveWorkspace, hasSaveFailed, isRunning } from "./store.js";
 import { onRunChange, onSessionEvent, prepareShell, readingBlock, resizeSessions, runCommand } from "./terminal/runner.js";
 import { runs } from "./core/runState.js";
-import { closeFullscreen, openFullscreen, refitFullscreen, showFullscreenFor, writeFullscreen } from "./terminal/fullscreen.js";
+import { closeFullscreen, hasFullscreen, openFullscreen, refitFullscreen, showFullscreenFor, writeFullscreen } from "./terminal/fullscreen.js";
 import { textAreaSize } from "./terminal/size.js";
 import { focusInput, initInput, renderInput } from "./terminal/inputEditor.js";
 import { followBottom, initOutput, keepPinned, noteSnapshot, pageOutput, renderOutput, selectAllOutput } from "./terminal/outputView.js";
 import { addTextBlock, clearTranscript, promptFor } from "./core/transcript.js";
+import { closeFindBar, initFindBar } from "./terminal/findBar.js";
 
 export function initEditor() {
   initOutput({ rerun, focusInput });
@@ -22,6 +23,11 @@ export function initEditor() {
     resized: keepPinned,
     pageOutput,
     selectOutput: selectAllOutput,
+  });
+  initFindBar({
+    focusInput,
+    available: () => !!activeTab() && !hasFullscreen(state.ws.activeTab),
+    activeTabId: () => state.ws.activeTab,
   });
   window.addEventListener("resize", keepPinned);
   onRunChange(renderRunStatus);
@@ -128,6 +134,7 @@ function listenToSessions() {
   onSessionEvent("fullscreen", (session, { on, closing }) => {
     const tabId = session.tab.id;
     if (on) {
+      if (state.ws.activeTab === tabId) closeFindBar({ refocus: false }); // it would sit over the program
       openFullscreen(tabId, { onData: session.write, onResize: session.resizePty, modes: session.modes() });
       showFullscreenFor(state.ws.activeTab);
       return;

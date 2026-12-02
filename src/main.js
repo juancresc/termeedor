@@ -10,7 +10,7 @@
 //   terminal/       session.js    a tab's commands, start to end runner.js     one session per tab
 //                   textModel.js  output → styled text           outputView.js command blocks
 //                   inputEditor.js the input and completion      fullscreen.js vim, top and friends
-//                   keys.js       key press → bytes
+//                   keys.js       key press → bytes             findBar.js   find in the output
 //   editor.js       the terminal area: connects the output, the input and the sessions
 //   tabbar.js       top tabs        sidebar.js   groups, past sessions
 //   rename.js       inline rename   contextMenus.js / menu.js   right-click menus

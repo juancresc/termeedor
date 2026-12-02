@@ -22,7 +22,7 @@ Electron app with a vanilla JS page. No framework, no build step. The app owns t
 | `src/storage.js` | localStorage helpers, for the browser build, the migration and plugins' `api.storage` |
 | `src/main.js` | Wiring: chooses the backend and passes it to `runner` |
 | `src/editor.js` | The terminal area: connects the output, the input and the sessions, status bar, xterm, sizes |
-| `src/terminal/` | `outputView` (blocks as read-only DOM, scrolling), `inputEditor` (the input: keys, history, completion UI), `session` (one tab's commands from block to finish: run state, text model, flushing, fullscreen, input, cwd, plugin events; no DOM), `runner` (one session per tab, routes backend events, ends a closed tab's session), `size` (the output area in characters), `textModel` (a terminal with no display, `@xterm/headless`, read back as text and styling), `fullscreen` (xterm for vim, top), `keys` |
+| `src/terminal/` | `outputView` (blocks as read-only DOM, scrolling), `inputEditor` (the input: keys, history, completion UI), `session` (one tab's commands from block to finish: run state, text model, flushing, fullscreen, input, cwd, plugin events; no DOM), `runner` (one session per tab, routes backend events, ends a closed tab's session), `size` (the output area in characters), `textModel` (a terminal with no display, `@xterm/headless`, read back as text and styling), `fullscreen` (xterm for vim, top), `findBar` (find in the output, as CSS highlights), `keys` |
 | `src/plugins/` | Host, scope, registry, public API |
 | `src/appActions.js` | The app's own actions. Shortcuts, menus and most buttons name them by id |
 | `src/patch.js` | Updates the page from freshly built nodes, changing only what differs |

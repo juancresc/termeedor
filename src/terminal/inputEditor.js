@@ -9,6 +9,7 @@ import { state, activeTab, isRunning, saveSoon, stopRun } from "../store.js";
 import { closeMenu, isMenuOpen, moveSelection, placeMenu, selectedItem, showMenu } from "../completionMenu.js";
 import { forwardKey, forwardPaste, getCompletions, shellCommands } from "./runner.js";
 import { promptFor } from "../core/transcript.js";
+import { findShortcut } from "../keymap.js";
 
 const MAX_ROWS = 12; // past this the input scrolls, so it never pushes the output out of view, wrapped rows included
 const TAB_TEXT = "    ";
@@ -263,6 +264,8 @@ function submit() {
 }
 
 function onKeyDown(event) {
+  // Find stays the app's while a program runs: off the Mac it is Ctrl+Shift+F, which would reach it as Ctrl+F.
+  if (findShortcut(event)?.action === "findInOutput") return;
   // While a real program runs, the keyboard belongs to it.
   if (forwardKey(state.ws.activeTab, event)) {
     event.preventDefault();

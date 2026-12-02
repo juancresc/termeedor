@@ -120,6 +120,9 @@ export function showFullscreenFor(activeTabId) {
   return terminals.has(activeTabId);
 }
 
+/** True while a full-screen program (vim, top) covers this tab's output. */
+export const hasFullscreen = (tabId) => terminals.has(tabId);
+
 export function refitFullscreen() {
   terminals.forEach(refit);
 }

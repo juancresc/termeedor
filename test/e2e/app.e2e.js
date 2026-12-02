@@ -407,3 +407,59 @@ test("no horizontal scroll at a narrow width", async () => {
   assert.ok(widths.page[0] <= widths.page[1], `page ${widths.page}`);
   assert.ok(widths.terminal[0] <= widths.terminal[1], `terminal ${widths.terminal}`);
 });
+
+describe("find in output", () => {
+  const openFind = () => app.evaluate(() => import("/src/terminal/findBar.js").then((m) => m.openFindBar()));
+  const findState = () => app.evaluate(() => ({
+    open: !document.querySelector("#findBar").hidden,
+    count: document.querySelector("#findCount").textContent,
+    matches: CSS.highlights.get("findMatch")?.size ?? 0,
+    current: [...(CSS.highlights.get("findCurrent") ?? [])].map((r) => r.toString()),
+    focused: document.activeElement?.id,
+  }));
+
+  test("finds across commands, starts from the bottom, and Enter goes up", async () => {
+    await newTab();
+    await app.run("echo Apple one");
+    await app.run("echo apple two");
+    await openFind();
+    assert.equal((await findState()).focused, "findInput");
+    await app.type("apple");
+    // two commands and two outputs each say it; the newest is the current one
+    let state = await app.waitFor(() => document.querySelector("#findCount").textContent === "4 of 4" && true);
+    state = await findState();
+    assert.equal(state.matches, 4);
+    assert.equal(state.current[0], "apple");
+    await app.press("Enter");
+    assert.equal((await findState()).count, "3 of 4");
+    await app.press("Enter", { shift: true });
+    assert.equal((await findState()).count, "4 of 4");
+    await app.press("Enter", { shift: true }); // wraps to the top
+    assert.equal((await findState()).count, "1 of 4");
+  });
+
+  test("new output is searched too, and Escape closes and goes back to the input", async () => {
+    await newTab();
+    await app.run("echo needle");
+    await openFind();
+    await app.type("needle");
+    await app.waitFor(() => document.querySelector("#findCount").textContent === "2 of 2");
+    await app.evaluate(() => document.querySelector("#editor").focus());
+    await app.run("echo needle again");
+    await app.waitFor(() => document.querySelector("#findCount").textContent.endsWith("of 4"));
+    await app.evaluate(() => document.querySelector("#findInput").focus());
+    await app.press("Escape");
+    const state = await findState();
+    assert.equal(state.open, false);
+    assert.equal(state.matches, 0);
+    assert.equal(state.focused, "editor");
+  });
+
+  test("nothing found says so", async () => {
+    await newTab();
+    await app.run("echo hay");
+    await openFind();
+    await app.type("zzz");
+    assert.equal((await findState()).count, "No results");
+  });
+});

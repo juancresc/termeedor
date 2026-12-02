@@ -35,6 +35,8 @@ const DESKTOP_KEYS = [
   { action: "newGroup", code: "KeyG", key: "G", does: "new group", section: "Groups" },
   ...GROUP_KEYS.map((k) => ({ ...k, section: "Groups", note: GROUP_NOTE })),
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ action: "goToGroup", arg: n, code: `Digit${n}`, key: String(n), ...GROUP_NUMBER })),
+  // Off the Mac Ctrl+F is the shell's (forward a character), so find takes Shift, as in other terminals there.
+  { action: "findInOutput", code: "KeyF", key: "F", shift: !isMac, does: "find in output", section: "Window", note: "Enter goes up to older output, Shift+Enter down." },
   { action: "toggleSidebar", code: "KeyB", key: "B", does: "sidebar", section: "Window" },
   { action: "openSettings", code: "Comma", key: ",", does: "settings", section: "Window" },
   // Text size goes by the character, not the key's position: on a Spanish keyboard + is where a US

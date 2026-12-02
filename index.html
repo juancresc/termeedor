@@ -55,6 +55,13 @@
         <textarea class="editor" id="editor" rows="1" aria-label="Command" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
       </div>
     </div>
+    <div class="findBar" id="findBar" role="search" hidden>
+      <input class="findInput" id="findInput" placeholder="Find in output" aria-label="Find in output" spellcheck="false" autocomplete="off">
+      <span class="findCount" id="findCount" aria-live="polite"></span>
+      <button class="findBtn" id="findPrev" title="Previous match, above (Enter)" aria-label="Previous match">↑</button>
+      <button class="findBtn" id="findNext" title="Next match, below (Shift+Enter)" aria-label="Next match">↓</button>
+      <button class="findBtn" id="findClose" title="Close (Esc)" aria-label="Close find">✕</button>
+    </div>
     <div id="fullTerms"></div>
   </main>
 

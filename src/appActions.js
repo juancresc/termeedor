@@ -9,6 +9,8 @@ import {
   restoreMinimized, selectGroup, updateSettings, setGroupCollapsed, setGroupMinimized, setSidebarOpen, reopenLastClosed, reopenPast, deletePast,
 } from "./store.js";
 import { openSettings } from "./settings.js";
+import { openFindBar } from "./terminal/findBar.js";
+import { hasFullscreen } from "./terminal/fullscreen.js";
 import { FONT_SIZE } from "./constants.js";
 import { startRename } from "./rename.js";
 import { confirmClearPast, confirmCloseActive, confirmCloseTab, confirmRemoveGroup, reopenLabel } from "./contextMenus.js";
@@ -57,6 +59,8 @@ const ACTIONS = [
   { id: "newGroup", label: "New group", run: () => addGroup() },
   { id: "toggleSidebar", label: "Sidebar", run: () => setSidebarOpen(!state.ws.sidebarOpen) },
   { id: "openSettings", label: "Settings", run: () => openSettings() },
+  // A full-screen program (vim, less) covers the output, and has its own search
+  { id: "findInOutput", label: "Find in output", enabled: () => !!activeTab() && !hasFullscreen(activeTab().id), run: () => openFindBar() },
   { id: "previousTab", label: "Previous tab", run: () => switchTab(-1) },
   { id: "nextTab", label: "Next tab", run: () => switchTab(1) },
   { id: "previousGroup", label: "Previous group", run: () => switchGroup(-1) },

@@ -83,6 +83,7 @@ const REFERENCE = `/*
  *   Input      .inputRow .inputRow.running .inputRow.multiline .inputLines .promptMark .editor .editor::selection
  *              .inputRow.carried .inputCarried (the input's part of a selection that goes on into the output)
  *   Full screen .fullTerm (vim, top and friends)
+ *   Find       .findBar .findInput .findCount .findBtn ::highlight(findMatch) ::highlight(findCurrent) (the match scrolled to)
  *   Completion .completions .completions div
  *   Status bar .status .status .sp #stTab #stCwd #stRunning #stPos #stPlugins .stPlugin .zoomBtns #zoomIn #zoomOut
  *   Menus      .menu .menu button .menu hr .menu .lbl .menu .swatches .menu .sw .menu .sw.none .menu .danger
