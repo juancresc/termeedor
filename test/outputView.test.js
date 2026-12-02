@@ -213,3 +213,12 @@ test("a hidden cursor, or a finished command's, isn't drawn at all", async () =>
   show(tab, { ...(await write(model, "\x1b[?25h\b\b")), cursor: null });
   assert.equal(tailWithCursor(), "working");
 });
+
+test("the cursor's block is the one reading the keys, which is the last one unless told otherwise", () => {
+  const tab = { blocks: [{ command: null, output: "update? [Y/n] ", exit: null, cwd: "~" }, { command: "code .", output: "", exit: null, cwd: "~" }], draft: "" };
+  const reading = () => output.children.map((node) => node.classList.contains("reading"));
+  renderOutput(tab, { running: true, reading: tab.blocks[0] }); // startup files asking, above a command that waits
+  assert.deepEqual(reading(), [true, false]);
+  renderOutput(tab, { running: true });
+  assert.deepEqual(reading(), [false, true]);
+});

@@ -76,6 +76,7 @@ const REFERENCE = `/*
  *              .item .item.active .item.minimized .item.dropBefore .item.dropAfter .item .iname .tdot .icon-btn .icon-btn.shown
  *   History    .pastSearch .session .session .sname
  *   Output     .main .termScroll .output .output.running .output ::selection .block .block.isCommand
+ *              .block.reading (the one whose program gets the keys)
  *              .commandLine .commandPrompt .commandText .blockOutput .outputChunk .outputTail .rerun
  *              .cursor (a running program's cursor inside its text) .outputTail.cursorPlaced
  *              .ansiBold .ansiDim .ansiItalic .ansiUnderline

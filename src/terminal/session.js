@@ -23,6 +23,10 @@ import { keyToBytes } from "./keys.js";
 import { createTextModel } from "./textModel.js";
 
 export const FLUSH_MS = 50;
+// How long a program that gave the screen back keeps its fullscreen view. GNU nano gives it back
+// and takes it again on every resize, and closing the view resizes the shell: without the wait
+// the two would answer each other forever, the screen blinking each time.
+export const ALT_HOLD_MS = 100;
 
 // Busy or not, as in iTerm: a command is busy only while it says so itself, with a progress
 // report (OSC 9;4, as for Ghostty, iTerm and Windows Terminal) or a title that says it: claude
@@ -57,7 +61,7 @@ export function pasteBytes(text, bracketed) {
 }
 
 export function createSession({
-  tab, backend, runs = createRunState(), flushMs = FLUSH_MS, createModel = createTextModel, emitPlugin = () => {},
+  tab, backend, runs = createRunState(), flushMs = FLUSH_MS, altHoldMs = ALT_HOLD_MS, createModel = createTextModel, emitPlugin = () => {},
 }) {
   const listeners = new Map(); // type -> Set
   const emit = (type, payload) => listeners.get(type)?.forEach((fn) => fn(payload));
@@ -67,6 +71,7 @@ export function createSession({
   let startup = null;
   let lastSize; // what the shell was last sized to, for a block the backend starts
   let fullscreen = false;
+  let leaving = null; // the timer of a program that gave the screen back, until its view goes
   let hasShell = false;
   let closed = false;
 
@@ -149,6 +154,8 @@ export function createSession({
   }
 
   function setFullscreen(on, closing = false) {
+    clearTimeout(leaving);
+    leaving = null;
     if (fullscreen === on) return;
     fullscreen = on;
     emit("fullscreen", { on, closing });
@@ -187,6 +194,8 @@ export function createSession({
       return run.ended ? "" : run.model.modes();
     },
     get block() { return runs.block(tab.id); },
+    /** The block of whoever gets the keys: the startup files while they show, even above a command that waits on them. */
+    get reading() { return (startup ?? current)?.block ?? null; },
 
     /** listener(payload) for one of the events above. Returns a function that stops listening. */
     on(type, listener) {
@@ -261,8 +270,14 @@ export function createSession({
           if (!run.ended) run.timer ??= setTimeout(() => flush(run), flushMs);
         });
       } else if (event.type === "alt") {
-        if (event.on !== fullscreen) run.model.setAlt(event.on);
-        setFullscreen(event.on);
+        if (event.on !== !!run.alt) run.model.setAlt(event.on);
+        run.alt = event.on;
+        if (event.on) return setFullscreen(true);
+        // It may take the screen straight back (see ALT_HOLD_MS). What it prints meanwhile shows after.
+        if (fullscreen) leaving ??= setTimeout(() => {
+          setFullscreen(false);
+          if (!run.ended) run.timer ??= setTimeout(() => flush(run), flushMs);
+        }, altHoldMs);
       } else if (event.type === "finish") {
         setFullscreen(false);
         current = null;

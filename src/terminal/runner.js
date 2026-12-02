@@ -76,4 +76,7 @@ export const getCompletions = (input, tab) => backend.complete(tab.id, input, { 
 /** Forwards a key press to the tab's running program. Returns true if it was used. */
 export const forwardKey = (tabId, event) => sessions.get(tabId)?.forwardKey(event) ?? false;
 
+/** The block whose program gets the tab's keys, or null if nothing reads them. */
+export const readingBlock = (tabId) => sessions.get(tabId)?.reading ?? null;
+
 export const forwardPaste = (tabId, text) => sessions.get(tabId)?.forwardPaste(text) ?? false;

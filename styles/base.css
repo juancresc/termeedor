@@ -183,14 +183,14 @@ button.chipCount:hover { background: color-mix(in srgb, currentColor 30%, transp
 /* Output that can no longer change sits in its own boxes, so that adding to it doesn't lay all of it out again. */
 .outputChunk, .outputTail { display: block; }
 /* where a running program's text is going: its keys arrive even though the input is out of sight */
-.output.running .block:last-child .outputTail::after { content: ""; display: inline-block; width: .6em; height: 1.1em; vertical-align: text-bottom; background: var(--accent); opacity: .7; }
+.output.running .block.reading .outputTail::after { content: ""; display: inline-block; width: .6em; height: 1.1em; vertical-align: text-bottom; background: var(--accent); opacity: .7; }
 /* The program's cursor is somewhere in its text (a shell's line being edited over ssh), or hidden by it. */
-.output.running .block:last-child .outputTail.cursorPlaced::after { display: none; }
+.output.running .block.reading .outputTail.cursorPlaced::after { display: none; }
 /* It takes no room, so the text wraps the same wherever it is, and sits behind the character it is on. */
 .outputTail { isolation: isolate; }
 .cursor { position: relative; }
 .cursor::before { content: ""; position: absolute; z-index: -1; left: 0; bottom: .1em; width: .6em; height: 1.1em; background: var(--accent); opacity: .7; }
-.output:not(.running) .cursor, .block:not(:last-child) .cursor { display: none; }
+.output:not(.running) .cursor, .block:not(.reading) .cursor { display: none; }
 
 /* colors come from --ansi-0 … --ansi-15 or from inline rgb(), set from JS (core/styles.js) */
 .ansiBold { font-weight: 700; }

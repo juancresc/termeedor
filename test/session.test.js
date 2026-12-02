@@ -10,6 +10,7 @@ import { createRunState } from "../src/core/runState.js";
 
 const FLUSH_MS = 5;
 const QUIET_MS = 40;
+const ALT_HOLD_MS = 20;
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const SIZE = { cols: 80, rows: 24 };
 
@@ -40,7 +41,7 @@ function setup(options) {
   const plugin = [];
   const runs = createRunState();
   const session = createSession({
-    tab, backend, runs, flushMs: FLUSH_MS, emitPlugin: (name, data) => plugin.push([name, data]),
+    tab, backend, runs, flushMs: FLUSH_MS, altHoldMs: ALT_HOLD_MS, emitPlugin: (name, data) => plugin.push([name, data]),
   });
   const events = [];
   for (const type of ["start", "output", "data", "fullscreen", "busy", "finish", "typeahead"]) session.on(type, (payload) => events.push([type, payload]));
@@ -259,14 +260,38 @@ test("fullscreen: bytes go out raw instead of into the block, and the size belon
   assert.deepEqual(backend.writes, [["t1", ":q\r"]]);
 
   send({ type: "alt", on: false });
+  await pause(ALT_HOLD_MS * 3);
   assert.equal(session.fullscreen, false);
-  assert.deepEqual(events.at(-1), ["fullscreen", { on: false, closing: false }]);
+  assert.deepEqual(events.findLast(([type]) => type === "fullscreen"), ["fullscreen", { on: false, closing: false }]);
   session.resize(100, 30);
   assert.deepEqual(backend.resizes.at(-1), ["t1", 100, 30]);
 
   send({ type: "alt", on: true });
   send({ type: "finish", exit: 0, cwd: "~" }); // ending leaves fullscreen too
   assert.equal(session.fullscreen, false);
+  await done;
+});
+
+test("a program that leaves fullscreen and comes straight back keeps its view", async () => {
+  // GNU nano does this on every resize. Closing the view resizes the shell, so it would never end.
+  const { tab, session, send, typesOf } = setup();
+  const done = session.run("nano", SIZE);
+  send({ type: "alt", on: true });
+  send({ type: "alt", on: false });
+  send({ type: "output", data: "\x1b[23;0;0t" });
+  send({ type: "alt", on: true });
+  await pause(ALT_HOLD_MS * 3);
+  assert.equal(session.fullscreen, true);
+  assert.equal(typesOf().filter((type) => type === "fullscreen").length, 1);
+
+  // Leaving for good: what it prints meanwhile shows in the block once the view is gone.
+  send({ type: "alt", on: false });
+  send({ type: "output", data: "left" });
+  assert.equal(session.fullscreen, true);
+  await pause(ALT_HOLD_MS * 3 + FLUSH_MS * 6);
+  assert.equal(session.fullscreen, false);
+  assert.equal(tab.blocks.at(-1).output, "left");
+  send({ type: "finish", exit: 0, cwd: "~" });
   await done;
 });
 
@@ -465,6 +490,7 @@ test("startup files a command waits on show above it; if the command ends first 
   const done = session.run("pwd", SIZE);
   send({ type: "startup", data: "update? [Y/n] " });
   assert.deepEqual(tab.blocks.map((b) => b.command), [null, "pwd"]);
+  assert.equal(session.reading, tab.blocks[0]); // the question is who gets the keys, not the command below it
   session.forwardKey({ key: "y" });
   assert.deepEqual(backend.writes, [["t1", "y"]]);
   send({ type: "finish", exit: 130, cwd: "~" }); // the command was cancelled

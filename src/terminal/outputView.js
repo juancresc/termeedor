@@ -228,7 +228,7 @@ function createView() {
 }
 
 // ---------- rendering ----------
-function drawBlocks(tab) {
+function drawBlocks(tab, reading) {
   const current = new Set(tab.blocks);
   for (const [block, view] of views) {
     if (current.has(block)) continue;
@@ -241,6 +241,7 @@ function drawBlocks(tab) {
     const view = views.get(block);
     drawCommand(view, block);
     drawOutput(view, block);
+    view.node.classList.toggle("reading", block === reading);
     if (view.node === cursor) cursor = cursor.nextSibling;
     else output.insertBefore(view.node, cursor);
   }
@@ -253,14 +254,18 @@ function switchTo(tab) {
   shown = tab;
 }
 
-/** Shows the tab's blocks, or nothing if there is no tab. */
-export function renderOutput(tab, { running = false } = {}) {
+/**
+ * Shows the tab's blocks, or nothing if there is no tab. `reading` is the block whose program gets
+ * the keys, where the cursor shows: the last one unless said, but startup files that ask something
+ * sit above the command that waits on them.
+ */
+export function renderOutput(tab, { running = false, reading = null } = {}) {
   const switched = tab !== shown;
   if (switched) switchTo(tab ?? null);
   output.classList.toggle("running", running);
   if (!tab) return;
 
-  drawBlocks(tab);
+  drawBlocks(tab, reading ?? tab.blocks.at(-1));
   if (switched) {
     const saved = savedScroll.get(tab);
     pinned = saved?.pinned ?? true;

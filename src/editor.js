@@ -5,7 +5,7 @@
 
 import { $ } from "./util.js";
 import { state, activeTab, getGroup, saveSoon, saveWorkspace, hasSaveFailed, isRunning } from "./store.js";
-import { onRunChange, onSessionEvent, prepareShell, resizeSessions, runCommand } from "./terminal/runner.js";
+import { onRunChange, onSessionEvent, prepareShell, readingBlock, resizeSessions, runCommand } from "./terminal/runner.js";
 import { runs } from "./core/runState.js";
 import { closeFullscreen, openFullscreen, refitFullscreen, showFullscreenFor, writeFullscreen } from "./terminal/fullscreen.js";
 import { textAreaSize } from "./terminal/size.js";
@@ -74,7 +74,7 @@ function statusNotice(tab) {
 }
 
 function showBoth(tab) {
-  renderOutput(tab, { running: !!tab && isRunning(tab.id) });
+  renderOutput(tab, { running: !!tab && isRunning(tab.id), reading: tab ? readingBlock(tab.id) : null });
   if (renderInput(tab) && tab && !document.querySelector(".inlineInput")) focusInput();
   keepPinned(); // the input appearing or going away changes the output's height
 }
