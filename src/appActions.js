@@ -5,13 +5,13 @@
 import { defineAction } from "./core/actions.js";
 import {
   state, activeTab, barGroups, barTabs, getGroup, getTab, isRunning, stopRun, tabsIn,
-  activateTab, addTab, addGroup, closeActive, closeTab, duplicateTab, moveTabToNewGroup, setTabCollapsed, setTabMinimized,
+  activateTab, addTab, addGroup, duplicateTab, moveTabToNewGroup, setTabCollapsed, setTabMinimized,
   restoreMinimized, selectGroup, updateSettings, setGroupCollapsed, setGroupMinimized, setSidebarOpen, reopenLastClosed, reopenPast, deletePast,
 } from "./store.js";
 import { openSettings } from "./settings.js";
 import { FONT_SIZE } from "./constants.js";
 import { startRename } from "./rename.js";
-import { confirmClearPast, confirmRemoveGroup, reopenLabel } from "./contextMenus.js";
+import { confirmClearPast, confirmCloseActive, confirmCloseTab, confirmRemoveGroup, reopenLabel } from "./contextMenus.js";
 
 function switchTab(offset) {
   const tabs = barTabs();
@@ -53,7 +53,7 @@ const pastAction = onTarget(isPast);
 const ACTIONS = [
   { id: "newTab", label: "New tab", run: () => addTab() },
   { id: "reopenTab", label: "Reopen closed tab", run: () => reopenLastClosed() },
-  { id: "closeTab", label: "Close tab", run: () => closeActive() },
+  { id: "closeTab", label: "Close tab", run: () => confirmCloseActive() },
   { id: "newGroup", label: "New group", run: () => addGroup() },
   { id: "toggleSidebar", label: "Sidebar", run: () => setSidebarOpen(!state.ws.sidebarOpen) },
   { id: "openSettings", label: "Settings", run: () => openSettings() },
@@ -79,7 +79,7 @@ const ACTIONS = [
   tabAction({ id: "tab.duplicate", label: "Duplicate", run: (tab) => duplicateTab(tab) }),
   tabAction({ id: "tab.stop", label: "Stop running command", enabled: (tab) => isRunning(tab.id), run: (tab) => stopRun(tab.id) }),
   tabAction({ id: "tab.sendToNewGroup", label: "Send to › New group", run: (tab) => moveTabToNewGroup(tab) }),
-  tabAction({ id: "tab.close", label: "Close tab", danger: true, run: (tab) => closeTab(tab) }),
+  tabAction({ id: "tab.close", label: "Close tab", danger: true, run: (tab) => confirmCloseTab(tab) }),
 
   groupAction({ id: "group.newTab", label: "New tab in group", run: (group) => addTab(group.id) }),
   groupAction({ id: "group.rename", label: "Rename", run: (group, where) => startRename("group", group, where) }),

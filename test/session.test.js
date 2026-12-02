@@ -141,6 +141,19 @@ test("a title saying it works or waits (claude's ◐ and ✳) is believed", asyn
   await done;
 });
 
+test("a title that drops its spinner is done working (codex: ⠙ dir, then dir)", async () => {
+  const { runs, session, send } = setup();
+  const done = session.run("codex", SIZE);
+  send({ type: "output", data: "\x1b]0;\u2819 project\x07" });
+  assert.equal(runs.isBusy("t1"), true);
+  send({ type: "output", data: "\x1b]0;project\x07" });
+  assert.equal(runs.isBusy("t1"), false); // no ✳: a plain title says it waits too
+  send({ type: "output", data: "\x1b]0;\u283c project\x07\x1b]0;project\x07" });
+  assert.equal(runs.isBusy("t1"), false); // the last title in a chunk wins
+  send({ type: "finish", exit: 0, cwd: "~" });
+  await done;
+});
+
 test("one command at a time, and an empty one finishes at once without a shell", async () => {
   const { backend, tab, session } = setup();
   await session.run("", SIZE);

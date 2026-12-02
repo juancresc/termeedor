@@ -6,8 +6,8 @@ import { openMenu } from "./menu.js";
 import { askConfirm } from "./dialogs.js";
 import { menuItemsFor } from "./plugins/registry.js";
 import {
-  state, getGroup, groupLabel, moveTab, setTabColor,
-  closeGroup, shouldConfirmCloseGroup, setGroupColor, setGroupTabs, clearPast,
+  state, activeTab, getGroup, groupLabel, moveTab, setTabColor, isBusy, tabsIn,
+  closeTab, closeActive, closeGroup, shouldConfirmCloseGroup, setGroupColor, setGroupTabs, clearPast,
 } from "./store.js";
 
 /** An action as a menu item, or nothing if it doesn't apply here. Swatches and lists of groups aren't actions: each is one pick on one target. */
@@ -53,8 +53,26 @@ export function groupMenu(group, event, where = "sidebar") {
   ]);
 }
 
+const STILL_WORKING = "Closing it stops what is running there.";
+
+/** A tab whose program is working (a spinner shows: claude or codex thinking) asks first: closing it stops the work. */
+export async function confirmCloseTab(tab) {
+  if (!isBusy(tab.id) || await askConfirm({ title: `"${tab.name}" is still working. Close it?`, message: STILL_WORKING, acceptLabel: "Close tab", danger: true })) closeTab(tab);
+}
+
+/** The close-tab shortcut: the selected tab, or an empty selected group. */
+export function confirmCloseActive() {
+  const tab = activeTab();
+  return tab ? confirmCloseTab(tab) : closeActive();
+}
+
 export async function confirmRemoveGroup(group) {
-  if (!shouldConfirmCloseGroup(group) || await askConfirm({ title: `Close "${groupLabel(group)}"?`, acceptLabel: "Close group", danger: true })) closeGroup(group);
+  const working = tabsIn(group.id).filter((t) => isBusy(t.id)).length;
+  if (!working && !shouldConfirmCloseGroup(group)) return closeGroup(group);
+  const title = working
+    ? `${working > 1 ? `${working} tabs` : "A tab"} in "${groupLabel(group)}" ${working > 1 ? "are" : "is"} still working. Close the group?`
+    : `Close "${groupLabel(group)}"?`;
+  if (await askConfirm({ title, message: working ? STILL_WORKING : undefined, acceptLabel: "Close group", danger: true })) closeGroup(group);
 }
 
 export async function confirmClearPast() {

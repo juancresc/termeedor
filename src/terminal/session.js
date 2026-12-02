@@ -29,13 +29,16 @@ export const FLUSH_MS = 50;
 export const ALT_HOLD_MS = 100;
 
 // Busy or not, as in iTerm: a command is busy only while it says so itself, with a progress
-// report (OSC 9;4, as for Ghostty, iTerm and Windows Terminal) or a title that says it: claude
-// starts its title with a spinning ◐ ◓ ◑ ◒ (or braille) while it works, ✳ while it waits.
+// report (OSC 9;4, as for Ghostty, iTerm and Windows Terminal) or its title. Agents put a spinner
+// frame at the start of their title while they work and take it away when they are done: claude
+// spins ◐ ◓ ◑ ◒ and waits with ✳, codex spins braille (⠙ dir) and waits with the bare title.
+// So every title decides: a spinner frame first is busy, any other title is not.
 // Output alone says nothing: a server printing its log (docker compose up) isn't busy.
 const PROGRESS = /\x1b\]9;4;(\d)/g;
+const PROGRESS_BUSY = new Set(["1", "3"]); // 1 a percentage, 3 working with no end in sight; 0 done, 2 failed, 4 paused
 const TITLE = /\x1b\][02];([^\x07\x1b]*)/g;
-const TITLE_BUSY = /^[\u25d0-\u25d3\u2801-\u28ff]/;
-const TITLE_IDLE = /^\u2733/;
+// Spinner frames: quarter circles, quadrant and clock circles, braille, hourglasses
+const TITLE_BUSY = /^\s*[\u25d0-\u25d3\u25f0-\u25f7\u2801-\u28ff\u231b\u23f3]/;
 
 /**
  * The text of keys a command never read, for the input: escape sequences (arrows and the like)
@@ -94,11 +97,8 @@ export function createSession({
   /** What the output says about the program being busy. */
   function noteActivity(data) {
     let busy = null;
-    for (const [, state] of data.matchAll(PROGRESS)) busy = state !== "0";
-    for (const [, title] of data.matchAll(TITLE)) {
-      if (TITLE_BUSY.test(title)) busy = true;
-      else if (TITLE_IDLE.test(title)) busy = false;
-    }
+    for (const [, state] of data.matchAll(PROGRESS)) busy = PROGRESS_BUSY.has(state);
+    for (const [, title] of data.matchAll(TITLE)) busy = TITLE_BUSY.test(title);
     if (busy !== null) setBusy(busy);
   }
 
